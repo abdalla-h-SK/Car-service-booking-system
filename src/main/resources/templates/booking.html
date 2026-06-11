@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Book Appointment - Car Service</title>
+  <script src="https://cdn.jsdelivr.net/npm/keycloak-js@latest/dist/keycloak.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    .wrap {
+      max-width: 1000px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 24px;
+      padding: 2rem;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+    }
+
+    h2 {
+      color: #1e293b;
+      margin-bottom: 0.5rem;
+      font-size: 1.8rem;
+    }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      color: #667eea;
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .back-link:hover {
+      color: #764ba2;
+    }
+
+    .service-info {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 1.5rem;
+      border-radius: 16px;
+      margin-bottom: 2rem;
+    }
+
+    .service-info b {
+      font-size: 1.3rem;
+    }
+
+    .row {
+      margin-bottom: 1.5rem;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      color: #1e293b;
+      margin-bottom: 0.5rem;
+    }
+
+    input[type="date"] {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #e2e8f0;
+      border-radius: 12px;
+      font-size: 1rem;
+      transition: all 0.3s;
+    }
+
+    input[type="date"]:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102,126,234,0.1);
+    }
+
+    h3 {
+      color: #1e293b;
+      margin-bottom: 1rem;
+      font-size: 1.2rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+
+    .item {
+      border: 2px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 1rem;
+      cursor: pointer;
+      transition: all 0.3s;
+      text-align: center;
+    }
+
+    .item:hover {
+      border-color: #667eea;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    .item.selected {
+      border-color: #667eea;
+      background: linear-gradient(135deg, rgba(102,126,234,0.1), rgba(118,75,162,0.1));
+    }
+
+    #bookBtn {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    #bookBtn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(102,126,234,0.4);
+    }
+
+    #bookBtn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    #msg {
+      margin: 1rem 0;
+      padding: 1rem;
+      border-radius: 12px;
+      display: none;
+    }
+
+    #msg.ok {
+      display: block;
+      background: #c6f6d5;
+      color: #22543d;
+    }
+
+    #msg.err {
+      display: block;
+      background: #fed7d7;
+      color: #9b2c2c;
+    }
+
+    @media (max-width: 768px) {
+      body { padding: 1rem; }
+      .wrap { padding: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <a href="/" class="back-link"><i class="fas fa-arrow-left"></i> Back to Home</a>
+  <h2><i class="fas fa-calendar-plus"></i> Book Your Service</h2>
+  <div id="serviceInfo" class="service-info"></div>
+  <div id="msg"></div>
+  <div class="row">
+    <label><i class="fas fa-calendar-day"></i> Select Date:</label>
+    <input type="date" id="datePicker">
+  </div>
+  <div class="row">
+    <h3><i class="fas fa-user-cog"></i> Available Mechanics</h3>
+    <div id="mechanics" class="grid"></div>
+  </div>
+  <div class="row">
+    <h3><i class="fas fa-clock"></i> Available Time Slots</h3>
+    <div id="slots" class="grid"></div>
+  </div>
+  <div class="row">
+    <button id="bookBtn" disabled onclick="book()"><i class="fas fa-check-circle"></i> Confirm Booking</button>
+  </div>
+</div>
+<script>
+  const keycloak = new Keycloak({ url: "http://localhost:9090", realm: "car-service-booking-system", clientId: "csbs" });
+  let selectedService, selectedDate, selectedMechanic, selectedSlot;
+  let mechanicsData = [];
+
+  keycloak.init({ onLoad: "check-sso" }).then(authenticated => {
+    if (!authenticated) return keycloak.login();
+    selectedService = JSON.parse(sessionStorage.getItem("selectedService") || "null");
+    if (!selectedService) {
+      setMsg("No service selected. Please go back and choose a service.", "err");
+      setTimeout(() => location.href = "/", 2000);
+      return;
+    }
+    document.getElementById("serviceInfo").innerHTML = `<i class="fas fa-wrench"></i> <b>${selectedService.name}</b> - <span style="font-size:1.2rem;">$${selectedService.price}</span> <span style="opacity:0.9;">(${selectedService.duration} min)</span>`;
+    document.getElementById("datePicker").min = new Date().toISOString().split("T")[0];
+    document.getElementById("datePicker").addEventListener("change", e => {
+      selectedDate = e.target.value; selectedMechanic = null; selectedSlot = null;
+      loadMechanics();
+      document.getElementById("slots").innerHTML = "";
+      document.getElementById("bookBtn").disabled = true;
+    });
+  });
+
+  function setMsg(text, kind) {
+    const el = document.getElementById("msg");
+    el.className = kind ? kind : "";
+    el.innerHTML = kind === "ok" ? `<i class="fas fa-check-circle"></i> ${text}` : `<i class="fas fa-exclamation-circle"></i> ${text}`;
+    setTimeout(() => { el.style.display = "none"; }, 3000);
+    el.style.display = "block";
+  }
+
+  function loadMechanics() {
+    if (!selectedDate) {
+      setMsg("Please select a date first", "err");
+      return;
+    }
+    fetch(`/mechanics/available?date=${selectedDate}&page=1&size=50`).then(r => r.json()).then(data => {
+      mechanicsData = data?.data?.content || [];
+      if (mechanicsData.length === 0) {
+        document.getElementById("mechanics").innerHTML = '<div style="text-align:center; padding: 2rem; color:#718096;">No mechanics available on this date</div>';
+        return;
+      }
+      document.getElementById("mechanics").innerHTML = mechanicsData.map(m =>
+        `<div class="item" data-id="${m.id}" onclick="pickMechanic(${m.id})"><i class="fas fa-user"></i><br><b>${m.name}</b><br><small>${m.email}</small><br><small>${m.phone}</small></div>`
+      ).join("");
+    });
+  }
+
+  function pickMechanic(id) {
+    selectedMechanic = mechanicsData.find(x => x.id === id);
+    document.querySelectorAll("#mechanics .item").forEach(el => el.classList.toggle("selected", Number(el.dataset.id) === id));
+    fetch(`/slots?mechanicId=${id}&serviceId=${selectedService.id}&date=${selectedDate}`).then(r => r.json()).then(data => {
+      const slots = data?.data?.availableSlots || [];
+      if (slots.length === 0) {
+        document.getElementById("slots").innerHTML = '<div style="text-align:center; padding: 2rem; color:#718096;">No available slots for this mechanic</div>';
+        return;
+      }
+      document.getElementById("slots").innerHTML = slots.map(s => `<div class="item" onclick="pickSlot('${s}')"><i class="fas fa-hourglass-half"></i><br>${s}</div>`).join("");
+    });
+  }
+
+  function pickSlot(slot) {
+    selectedSlot = slot;
+    document.querySelectorAll("#slots .item").forEach(el => el.classList.toggle("selected", el.textContent.trim().includes(slot)));
+    document.getElementById("bookBtn").disabled = false;
+  }
+
+  function book() {
+    if (!selectedDate) {
+      setMsg("Please select a date", "err");
+      return;
+    }
+    if (!selectedMechanic) {
+      setMsg("Please select a mechanic", "err");
+      return;
+    }
+    if (!selectedSlot) {
+      setMsg("Please select a time slot", "err");
+      return;
+    }
+
+    setMsg("Booking appointment...", "ok");
+    fetch("/appointments/book", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + keycloak.token },
+      body: JSON.stringify({ serviceId: selectedService.id, mechanicId: selectedMechanic.id, date: selectedDate, startTime: selectedSlot })
+    }).then(r => r.json()).then(data => {
+      if (data.success) {
+        setMsg("✓ Booked successfully! Redirecting...", "ok");
+        setTimeout(() => { location.href = "/my-bookings"; }, 500);
+      } else {
+        setMsg(data.message || "Booking failed", "err");
+      }
+    }).catch(() => setMsg("Error while booking appointment.", "err"));
+  }
+</script>
+</body>
+</html>

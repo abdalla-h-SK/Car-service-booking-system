@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Bookings - Car Service</title>
+  <script src="https://cdn.jsdelivr.net/npm/keycloak-js@latest/dist/keycloak.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 24px;
+      padding: 2rem;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+    }
+
+    h2 {
+      color: #1e293b;
+      margin-bottom: 0.5rem;
+      font-size: 1.8rem;
+    }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      color: #667eea;
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .back-link:hover {
+      color: #764ba2;
+    }
+
+    .card {
+      border: 1px solid #e2e8f0;
+      border-left: 5px solid;
+      border-radius: 16px;
+      padding: 1.5rem;
+      margin: 1rem 0;
+      transition: all 0.3s;
+      background: white;
+    }
+
+    .card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      transform: translateX(4px);
+    }
+
+    .PENDING { border-left-color: #6c757d; }
+    .CONFIRMED { border-left-color: #4299e1; }
+    .IN_PROGRESS { border-left-color: #ed8936; }
+    .DONE { border-left-color: #48bb78; }
+    .CANCELLED { border-left-color: #f56565; }
+
+    .status-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-left: 8px;
+    }
+
+    .PENDING .status-badge { background: #6c757d; color: white; }
+    .CONFIRMED .status-badge { background: #4299e1; color: white; }
+    .IN_PROGRESS .status-badge { background: #ed8936; color: white; }
+    .DONE .status-badge { background: #48bb78; color: white; }
+    .CANCELLED .status-badge { background: #f56565; color: white; }
+
+    button {
+      padding: 8px 16px;
+      background: #f56565;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.3s;
+    }
+
+    button:hover {
+      background: #e53e3e;
+      transform: translateY(-2px);
+    }
+
+    #msg {
+      margin: 1rem 0;
+      padding: 1rem;
+      border-radius: 12px;
+      display: none;
+    }
+
+    #msg.ok {
+      display: block;
+      background: #c6f6d5;
+      color: #22543d;
+    }
+
+    #msg.err {
+      display: block;
+      background: #fed7d7;
+      color: #9b2c2c;
+    }
+
+    #pager {
+      display: flex;
+      justify-content: center;
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+
+    #pager button {
+      background: #667eea;
+      padding: 8px 20px;
+    }
+
+    #pager button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Modal Styles */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+      z-index: 2000;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .modal.active {
+      display: flex;
+    }
+
+    .modal-content {
+      background: white;
+      border-radius: 20px;
+      padding: 2rem;
+      max-width: 400px;
+      width: 90%;
+      text-align: center;
+      animation: modalSlideIn 0.3s ease;
+    }
+
+    @keyframes modalSlideIn {
+      from {
+        transform: translateY(-50px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .modal-content h3 {
+      font-size: 1.5rem;
+      margin-bottom: 1rem;
+      color: #1e293b;
+    }
+
+    .modal-content p {
+      color: #64748b;
+      margin-bottom: 1.5rem;
+    }
+
+    .modal-buttons {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+    }
+
+    .modal-buttons button {
+      padding: 10px 24px;
+    }
+
+    .btn-confirm {
+      background: #f56565;
+    }
+
+    .btn-cancel {
+      background: #cbd5e0;
+      color: #1e293b;
+    }
+
+    .btn-cancel:hover {
+      background: #a0aec0;
+      transform: translateY(-2px);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 3rem;
+    }
+
+    .empty-state i {
+      font-size: 4rem;
+      color: #cbd5e0;
+      margin-bottom: 1rem;
+    }
+
+    .empty-state p {
+      color: #718096;
+      margin-bottom: 1.5rem;
+    }
+
+    .empty-state a {
+      display: inline-block;
+      padding: 12px 24px;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      text-decoration: none;
+      border-radius: 10px;
+      font-weight: 600;
+      transition: all 0.3s;
+    }
+
+    .empty-state a:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(102,126,234,0.4);
+    }
+
+    @media (max-width: 768px) {
+      body { padding: 1rem; }
+      .wrap { padding: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <a href="/" class="back-link"><i class="fas fa-arrow-left"></i> Back to Home</a>
+  <h2><i class="fas fa-calendar-alt"></i> My Appointments</h2>
+  <div id="msg"></div>
+  <div id="list">Loading...</div>
+  <div id="pager"></div>
+</div>
+
+<div id="cancelModal" class="modal">
+  <div class="modal-content">
+    <i class="fas fa-exclamation-triangle" style="font-size: 3rem; color: #f56565; margin-bottom: 1rem;"></i>
+    <h3>Cancel Appointment</h3>
+    <p>Are you sure you want to cancel this appointment? This action cannot be undone.</p>
+    <div class="modal-buttons">
+      <button class="btn-cancel" onclick="closeModal()"><i class="fas fa-times"></i> No, Keep</button>
+      <button class="btn-confirm" id="confirmCancelBtn"><i class="fas fa-check"></i> Yes, Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const keycloak = new Keycloak({ url: "http://localhost:9090", realm: "car-service-booking-system", clientId: "csbs" });
+  let page = 1, total = 1;
+  let pendingCancelId = null;
+
+  keycloak.init({ onLoad: "check-sso" }).then(authenticated => authenticated ? load(1) : keycloak.login());
+
+  function load(p) {
+    page = p;
+    fetch(`/appointments/my?page=${p}&size=10`, { headers: { Authorization: "Bearer " + keycloak.token } })
+      .then(r => r.json()).then(data => {
+        const items = data?.data?.content || [];
+        total = data?.data?.totalPages || 1;
+        const list = document.getElementById("list");
+        if (!items.length) {
+          list.innerHTML = `
+            <div class="empty-state">
+              <i class="fas fa-calendar-times"></i>
+              <p>You don't have any bookings yet.</p>
+              <a href="/"><i class="fas fa-wrench"></i> Book a Service Now</a>
+            </div>
+          `;
+          renderPager();
+          return;
+        }
+        list.innerHTML = items.map(b => `
+          <div class="card ${b.status}">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+              <div>
+                <i class="fas fa-wrench"></i> <strong>${b.serviceName}</strong>
+                <span class="status-badge"><i class="fas ${b.status === 'DONE' ? 'fa-check' : b.status === 'CANCELLED' ? 'fa-times' : 'fa-clock'}"></i> ${b.status}</span>
+              </div>
+              <div><i class="fas fa-user-mechanic"></i> ${b.mechanicName}</div>
+            </div>
+            <div style="margin-top: 0.75rem;">
+              <i class="fas fa-calendar-day"></i> Date: ${b.appointmentDate} |
+              <i class="fas fa-clock"></i> Time: ${b.startTime} - ${b.endTime}
+            </div>
+            <div style="margin-top: 1rem;">
+              ${b.status === "DONE" || b.status === "CANCELLED" ? '' : `<button onclick="showCancelModal(${b.id})"><i class="fas fa-ban"></i> Cancel Appointment</button>`}
+            </div>
+          </div>
+        `).join("");
+        renderPager();
+      });
+  }
+
+  function showCancelModal(id) {
+    pendingCancelId = id;
+    document.getElementById("cancelModal").classList.add("active");
+  }
+
+  function closeModal() {
+    document.getElementById("cancelModal").classList.remove("active");
+    pendingCancelId = null;
+  }
+
+  function setMsg(text, kind) {
+    const el = document.getElementById("msg");
+    el.className = kind ? kind : "";
+    el.innerHTML = kind === "ok" ? `<i class="fas fa-check-circle"></i> ${text}` : `<i class="fas fa-exclamation-circle"></i> ${text}`;
+    setTimeout(() => { el.style.display = "none"; }, 3000);
+    el.style.display = "block";
+  }
+
+  function cancelBooking() {
+    if (!pendingCancelId) return;
+    setMsg("Cancelling appointment...", "ok");
+    fetch(`/appointments/appointment/${pendingCancelId}/cancel`, { method: "PUT", headers: { Authorization: "Bearer " + keycloak.token } })
+      .then(r => r.json()).then(data => {
+        if (data.success) {
+          setMsg("Appointment cancelled successfully.", "ok");
+          closeModal();
+          load(page);
+        } else {
+          setMsg(data.message || "Failed to cancel appointment.", "err");
+          closeModal();
+        }
+      }).catch(() => {
+        setMsg("Error while cancelling appointment.", "err");
+        closeModal();
+      });
+  }
+
+  function renderPager() {
+    const pagerDiv = document.getElementById("pager");
+    if (total <= 1) {
+      pagerDiv.innerHTML = "";
+      return;
+    }
+    pagerDiv.innerHTML = `
+      <button ${page === 1 ? "disabled" : ""} onclick="load(${page-1})"><i class="fas fa-chevron-left"></i> Prev</button>
+      <span style="padding: 8px 16px; background: #f7fafc; border-radius: 8px;">Page ${page} of ${total}</span>
+      <button ${page === total ? "disabled" : ""} onclick="load(${page+1})">Next <i class="fas fa-chevron-right"></i></button>
+    `;
+  }
+
+  document.getElementById("confirmCancelBtn").onclick = cancelBooking;
+</script>
+</body>
+</html>

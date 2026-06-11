@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Car Service Booking</title>
+  <script src="https://cdn.jsdelivr.net/npm/keycloak-js@latest/dist/keycloak.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+    }
+
+    header {
+      background: rgba(255,255,255,0.98);
+      backdrop-filter: blur(10px);
+      color: #1e293b;
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    header strong {
+      font-size: 1.5rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    header div {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    #who {
+      font-weight: 600;
+      color: #4a5568;
+      margin-right: 8px;
+    }
+
+    button {
+      cursor: pointer;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      font-size: 0.9rem;
+    }
+
+    .btn {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      box-shadow: 0 4px 12px rgba(102,126,234,0.4);
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(102,126,234,0.5);
+    }
+
+    #logoutBtn {
+      background: linear-gradient(135deg, #f56565, #ed64a6);
+      box-shadow: 0 4px 12px rgba(245,101,101,0.4);
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 2rem auto;
+      padding: 0 2rem;
+    }
+
+    .container h2 {
+      color: white;
+      font-size: 2rem;
+      margin-bottom: 1.5rem;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .card {
+      background: white;
+      border-radius: 20px;
+      padding: 1.5rem;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #667eea, #764ba2);
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+    }
+
+    .service-icon {
+      font-size: 2.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .card h3 {
+      color: #1e293b;
+      font-size: 1.3rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .card p {
+      color: #64748b;
+      line-height: 1.5;
+      margin-bottom: 0.75rem;
+    }
+
+    .card .price {
+      font-size: 1.5rem;
+      font-weight: bold;
+      color: #667eea;
+      margin: 1rem 0;
+    }
+
+    .card .duration {
+      color: #94a3b8;
+      font-size: 0.9rem;
+    }
+
+    .card button {
+      width: 100%;
+      margin-top: 1rem;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+    }
+
+    #bell {
+      position: fixed;
+      right: 24px;
+      top: 80px;
+      font-size: 28px;
+      cursor: pointer;
+      background: white;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      transition: transform 0.3s ease;
+      z-index: 1000;
+    }
+
+    #bell:hover {
+      transform: scale(1.1);
+    }
+
+    #badge {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      background: #f56565;
+      color: white;
+      border-radius: 50%;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: bold;
+      display: none;
+    }
+
+    #dropdown {
+      position: fixed;
+      right: 24px;
+      top: 140px;
+      width: 360px;
+      max-height: 400px;
+      overflow: auto;
+      background: white;
+      border-radius: 16px;
+      display: none;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+      z-index: 1000;
+    }
+
+    .notif-item {
+      padding: 12px 40px 12px 16px;
+      border-bottom: 1px solid #e2e8f0;
+      position: relative;
+      transition: background 0.2s;
+    }
+
+    .notif-item:hover {
+      background: #f8fafc;
+    }
+
+    .notif-close {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 18px;
+      color: #94a3b8;
+      padding: 4px;
+    }
+
+    .notif-close:hover {
+      color: #f56565;
+    }
+
+    #toast-container {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 1001;
+    }
+
+    .toast {
+      color: white;
+      min-width: 320px;
+      margin-top: 12px;
+      border-radius: 12px;
+      position: relative;
+      animation: slideIn 0.3s ease;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      overflow: hidden;
+    }
+
+    .toast-content {
+      padding: 14px 40px 14px 16px;
+    }
+
+    .toast-progress {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 3px;
+      background: rgba(255,255,255,0.8);
+      width: 100%;
+      animation: shrink 10s linear forwards;
+    }
+
+    @keyframes shrink {
+      from { width: 100%; }
+      to { width: 0%; }
+    }
+
+    @keyframes slideIn {
+      from {
+        transform: translateX(100%);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+
+    .toast-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      cursor: pointer;
+      font-size: 18px;
+      opacity: 0.8;
+    }
+
+    .toast-close:hover {
+      opacity: 1;
+    }
+
+    .PENDING { background: #6c757d; }
+    .CONFIRMED { background: #4299e1; }
+    .IN_PROGRESS { background: #ed8936; }
+    .DONE { background: #48bb78; }
+    .CANCELLED { background: #f56565; }
+
+    #links {
+      margin-top: 2rem;
+      text-align: center;
+    }
+
+    #links a {
+      color: white;
+      text-decoration: none;
+      padding: 8px 16px;
+      margin: 0 8px;
+      background: rgba(255,255,255,0.2);
+      border-radius: 8px;
+      transition: all 0.3s;
+      display: inline-block;
+    }
+
+    #links a:hover {
+      background: rgba(255,255,255,0.3);
+      transform: translateY(-2px);
+    }
+
+    @media (max-width: 768px) {
+      .container { padding: 0 1rem; }
+      .cards { grid-template-columns: 1fr; }
+      #bell { right: 16px; top: 70px; }
+      #dropdown { right: 16px; width: calc(100% - 32px); }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <strong><i class="fas fa-car" style="margin-right: 8px;"></i>Car Service Booking</strong>
+  <div>
+    <span id="who"></span>
+    <button id="loginBtn" class="btn" onclick="login()"><i class="fas fa-sign-in-alt"></i> Login</button>
+    <button id="registerBtn" class="btn" onclick="register()"><i class="fas fa-user-plus"></i> Register</button>
+    <button id="logoutBtn" class="btn" style="display:none" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+  </div>
+</header>
+
+<div id="bell" onclick="toggleDropdown(event)"><i class="fas fa-bell"></i><span id="badge">0</span></div>
+<div id="dropdown" onclick="event.stopPropagation()"></div>
+<div id="toast-container"></div>
+
+<div class="container">
+  <h2><i class="fas fa-wrench"></i> Our Premium Services</h2>
+  <div id="services" class="cards"></div>
+  <p id="links"></p>
+</div>
+
+<script>
+  const keycloak = new Keycloak({ url: "http://localhost:9090", realm: "car-service-booking-system", clientId: "csbs" });
+  let stompClient = null;
+  let notifications = [];
+  let unreadCount = 0;
+
+  keycloak.init({ onLoad: "check-sso" }).then(authenticated => {
+    if (authenticated) {
+      document.getElementById("who").innerHTML = '<i class="fas fa-user-circle"></i> ' + keycloak.tokenParsed.preferred_username;
+      document.getElementById("loginBtn").style.display = "none";
+      document.getElementById("registerBtn").style.display = "none";
+      document.getElementById("logoutBtn").style.display = "inline-block";
+      connectWebSocket();
+      renderRoleLinks();
+    }
+    loadServices();
+  });
+
+  function login(){ keycloak.login(); }
+  function register(){ keycloak.register(); }
+  function logout(){ keycloak.logout({ redirectUri: window.location.origin }); }
+
+  function renderRoleLinks() {
+    const roles = keycloak.tokenParsed?.resource_access?.csbs?.roles || [];
+    const links = [];
+    if (roles.includes("ADMIN")) links.push('<a href="/admin"><i class="fas fa-user-shield"></i> Admin Panel</a>');
+    if (roles.includes("MECHANIC")) links.push('<a href="/mechanic"><i class="fas fa-tools"></i> Mechanic Panel</a>');
+    links.push('<a href="/my-bookings"><i class="fas fa-calendar-alt"></i> My Bookings</a>');
+    document.getElementById("links").innerHTML = links.join("");
+  }
+
+  function getServiceIcon(serviceName) {
+    const name = serviceName.toLowerCase();
+    if (name.includes('tire') || name.includes('tyre')) return '<i class="fas fa-circle" style="color: #2c3e50;"></i>';
+    if (name.includes('oil') || name.includes('engine')) return '<i class="fas fa-oil-can"></i>';
+    if (name.includes('brake')) return '<i class="fas fa-car-side"></i>';
+    if (name.includes('battery')) return '<i class="fas fa-car-battery"></i>';
+    if (name.includes('ac') || name.includes('air')) return '<i class="fas fa-snowflake"></i>';
+    return '<i class="fas fa-wrench"></i>';
+  }
+
+  function loadServices() {
+    fetch("/car-services/?page=1&size=100").then(r => r.json()).then(data => {
+      const list = data?.data?.content || [];
+      document.getElementById("services").innerHTML = list.map(s => `
+        <div class="card">
+          <div class="service-icon">${getServiceIcon(s.name)}</div>
+          <h3>${s.name}</h3>
+          <p>${s.description || "Professional car service with quality guarantee"}</p>
+          <div class="price">$${s.price}</div>
+          <div class="duration"><i class="far fa-clock"></i> ${s.durationMinutes} minutes</div>
+          <button class="btn" onclick="book(${s.id}, '${(s.name || '').replace(/'/g, "\\'")}', ${s.price}, ${s.durationMinutes})"><i class="fas fa-calendar-check"></i> Book Now</button>
+        </div>
+      `).join("");
+    });
+  }
+
+  function book(id, name, price, duration) {
+    if (!keycloak.authenticated) return login();
+    sessionStorage.setItem("selectedService", JSON.stringify({ id, name, price, duration }));
+    location.href = "/booking";
+  }
+
+  function connectWebSocket() {
+    const socket = new SockJS("http://localhost:8080/ws");
+    stompClient = Stomp.over(socket);
+    stompClient.connect({ Authorization: "Bearer " + keycloak.token }, function () {
+      const userId = keycloak.tokenParsed?.sub;
+      stompClient.subscribe("/user/" + userId + "/notifications", function (message) {
+        const n = JSON.parse(message.body);
+        notifications.unshift(n);
+        unreadCount++;
+        updateBadge();
+        renderDropdown();
+        showToast(n);
+      });
+    });
+  }
+
+  function toggleDropdown(ev) {
+    if (ev) ev.stopPropagation();
+    const d = document.getElementById("dropdown");
+    d.style.display = d.style.display === "block" ? "none" : "block";
+    if (d.style.display === "block") { unreadCount = 0; updateBadge(); }
+  }
+  function updateBadge() {
+    const badge = document.getElementById("badge");
+    badge.style.display = unreadCount > 0 ? "inline" : "none";
+    badge.innerText = String(unreadCount);
+  }
+  function renderDropdown() {
+    document.getElementById("dropdown").innerHTML = (notifications.length ? notifications.map((n, i) => `
+      <div class="notif-item">
+        <i class="fas fa-bell" style="margin-right: 8px; color: #667eea;"></i>
+        <span>${escapeHtml(n.message)}</span>
+        <button type="button" class="notif-close" onclick="removeNotif(${i}); event.stopPropagation();" aria-label="Dismiss">×</button>
+      </div>
+    `).join("") : '<div class="notif-item" style="color:#888; text-align:center;"><i class="far fa-bell-slash"></i> No notifications</div>');
+  }
+  function escapeHtml(s) {
+    const d = document.createElement("div");
+    d.textContent = s == null ? "" : String(s);
+    return d.innerHTML;
+  }
+  function removeNotif(i) {
+    notifications.splice(i, 1);
+    renderDropdown();
+  }
+  function showToast(n) {
+    const div = document.createElement("div");
+    div.className = "toast " + (n.status || "PENDING");
+    const content = document.createElement("div");
+    content.className = "toast-content";
+    const close = document.createElement("span");
+    close.className = "toast-close";
+    close.innerHTML = "×";
+    close.onclick = () => div.remove();
+    const text = document.createElement("span");
+    text.innerHTML = '<i class="fas fa-info-circle" style="margin-right: 8px;"></i>' + escapeHtml(n.message);
+    const progress = document.createElement("div");
+    progress.className = "toast-progress";
+    content.appendChild(close);
+    content.appendChild(text);
+    div.appendChild(content);
+    div.appendChild(progress);
+    document.getElementById("toast-container").appendChild(div);
+    setTimeout(() => { if (div.parentNode) div.remove(); }, 10000);
+  }
+  document.addEventListener("click", function (e) {
+    const dropdown = document.getElementById("dropdown");
+    const bell = document.getElementById("bell");
+    if (!bell.contains(e.target) && !dropdown.contains(e.target)) {
+      dropdown.style.display = "none";
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mechanic Panel - Car Service</title>
+  <script src="https://cdn.jsdelivr.net/npm/keycloak-js@latest/dist/keycloak.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 24px;
+      padding: 2rem;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+    }
+
+    h2 {
+      color: #1e293b;
+      margin-bottom: 0.5rem;
+      font-size: 1.8rem;
+    }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      color: #667eea;
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .back-link:hover {
+      color: #764ba2;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 1rem;
+    }
+
+    .tabs button {
+      padding: 10px 24px;
+      background: none;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      color: #64748b;
+      transition: all 0.3s;
+    }
+
+    .tabs button:hover {
+      background: #f7fafc;
+      color: #667eea;
+    }
+
+    .card {
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 1.5rem;
+      margin: 1rem 0;
+      transition: all 0.3s;
+    }
+
+    .card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    .card button {
+      margin-right: 8px;
+      margin-top: 12px;
+      padding: 8px 16px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.3s;
+    }
+
+    .card button:hover {
+      transform: translateY(-2px);
+    }
+
+    #msg {
+      margin: 1rem 0;
+      padding: 1rem;
+      border-radius: 12px;
+      display: none;
+    }
+
+    #msg.ok {
+      display: block;
+      background: #c6f6d5;
+      color: #22543d;
+    }
+
+    #msg.err {
+      display: block;
+      background: #fed7d7;
+      color: #9b2c2c;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-left: 8px;
+    }
+
+    .PENDING .status-badge { background: #6c757d; color: white; }
+    .CONFIRMED .status-badge { background: #4299e1; color: white; }
+    .IN_PROGRESS .status-badge { background: #ed8936; color: white; }
+    .DONE .status-badge { background: #48bb78; color: white; }
+
+    .schedule-card {
+      background: linear-gradient(135deg, #f7fafc, #edf2f7);
+      border-left: 4px solid #667eea;
+    }
+
+    /* Modal Styles */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+      z-index: 2000;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .modal.active {
+      display: flex;
+    }
+
+    .modal-content {
+      background: white;
+      border-radius: 20px;
+      padding: 2rem;
+      max-width: 400px;
+      width: 90%;
+      text-align: center;
+      animation: modalSlideIn 0.3s ease;
+    }
+
+    @keyframes modalSlideIn {
+      from {
+        transform: translateY(-50px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .modal-content h3 {
+      font-size: 1.5rem;
+      margin-bottom: 1rem;
+      color: #1e293b;
+    }
+
+    .modal-content p {
+      color: #64748b;
+      margin-bottom: 1.5rem;
+    }
+
+    .modal-buttons {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+    }
+
+    .modal-buttons button {
+      padding: 10px 24px;
+    }
+
+    .btn-confirm {
+      background: #667eea;
+    }
+
+    .btn-cancel {
+      background: #cbd5e0;
+      color: #1e293b;
+    }
+
+    .btn-cancel:hover {
+      background: #a0aec0;
+    }
+
+    @media (max-width: 768px) {
+      body { padding: 1rem; }
+      .wrap { padding: 1.5rem; }
+      .tabs { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <a href="/" class="back-link"><i class="fas fa-arrow-left"></i> Back to Home</a>
+  <h2><i class="fas fa-tools"></i> Mechanic Dashboard</h2>
+  <div id="msg"></div>
+  <div class="tabs">
+    <button onclick="show('s')"><i class="fas fa-calendar-week"></i> My Schedules</button>
+    <button onclick="show('a')"><i class="fas fa-list-check"></i> My Appointments</button>
+  </div>
+  <div id="schedules">Loading schedules...</div>
+  <div id="appointments" style="display:none">Loading appointments...</div>
+</div>
+
+<div id="statusModal" class="modal">
+  <div class="modal-content">
+    <i class="fas fa-exchange-alt" style="font-size: 3rem; color: #667eea; margin-bottom: 1rem;"></i>
+    <h3>Update Appointment Status</h3>
+    <p id="statusModalMessage">Are you sure you want to update this appointment status?</p>
+    <div class="modal-buttons">
+      <button class="btn-cancel" onclick="closeStatusModal()"><i class="fas fa-times"></i> Cancel</button>
+      <button class="btn-confirm" id="confirmStatusBtn"><i class="fas fa-check"></i> Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const keycloak = new Keycloak({ url: "http://localhost:9090", realm: "car-service-booking-system", clientId: "csbs" });
+  let schedulePage = 1, appointmentPage = 1;
+  let pendingAppointmentId = null;
+  let pendingStatus = null;
+
+  keycloak.init({ onLoad: "check-sso" }).then(authenticated => {
+    if (!authenticated) return keycloak.login();
+    const roles = keycloak.tokenParsed?.resource_access?.csbs?.roles || [];
+    if (!roles.includes("MECHANIC")) return location.href = "/";
+    loadSchedules(1); loadAppointments(1);
+  });
+
+  function show(which){
+    document.getElementById("schedules").style.display = which === "s" ? "block":"none";
+    document.getElementById("appointments").style.display = which === "a" ? "block":"none";
+  }
+
+  function setMsg(text, kind) {
+    const el = document.getElementById("msg");
+    el.className = kind ? kind : "";
+    el.innerHTML = kind === "ok" ? `<i class="fas fa-check-circle"></i> ${text}` : `<i class="fas fa-exclamation-circle"></i> ${text}`;
+    setTimeout(() => { el.style.display = "none"; }, 3000);
+    el.style.display = "block";
+  }
+
+  function loadSchedules(p){
+    schedulePage = p;
+    fetch(`/mechanics/my/schedules?page=${p}&size=10`, { headers: { Authorization: "Bearer " + keycloak.token } })
+      .then(r => r.json()).then(data => {
+        const items = data?.data?.content || [];
+        document.getElementById("schedules").innerHTML = items.length ? items.map(s => `<div class="card schedule-card"><i class="fas fa-calendar-alt" style="margin-right: 8px; color: #667eea;"></i> <strong>${s.dayOfWeek}</strong><br><i class="fas fa-hourglass-start"></i> ${s.startTime} - ${s.endTime}</div>`).join("") : '<div style="text-align:center; padding: 2rem;"><i class="fas fa-clock fa-2x" style="color:#cbd5e0;"></i><p>No schedules assigned yet.</p></div>';
+      });
+  }
+
+  function showStatusModal(id, status, message) {
+    pendingAppointmentId = id;
+    pendingStatus = status;
+    document.getElementById("statusModalMessage").innerHTML = message;
+    document.getElementById("statusModal").classList.add("active");
+  }
+
+  function closeStatusModal() {
+    document.getElementById("statusModal").classList.remove("active");
+    pendingAppointmentId = null;
+    pendingStatus = null;
+  }
+
+  function updateStatus() {
+    if (!pendingAppointmentId || !pendingStatus) return;
+    setMsg("Updating appointment status...", "ok");
+    fetch(`/appointments/appointment/${pendingAppointmentId}/status?status=${pendingStatus}`, { method: "PUT", headers: { Authorization: "Bearer " + keycloak.token } })
+      .then(r => r.json()).then(data => {
+        if (data.success) {
+          setMsg("Status updated successfully.", "ok");
+          closeStatusModal();
+          loadAppointments(appointmentPage);
+        } else {
+          setMsg(data.message || "Failed to update status.", "err");
+          closeStatusModal();
+        }
+      }).catch(() => {
+        setMsg("Error while updating status.", "err");
+        closeStatusModal();
+      });
+  }
+
+  function loadAppointments(p){
+    appointmentPage = p;
+    fetch(`/mechanics/my/appointments?page=${p}&size=10`, { headers: { Authorization: "Bearer " + keycloak.token } })
+      .then(r => r.json()).then(data => {
+        const items = data?.data?.content || [];
+        document.getElementById("appointments").innerHTML = items.length ? items.map(a => `
+          <div class="card ${a.status}">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+              <div>
+                <i class="fas fa-car"></i> <strong>${a.serviceName}</strong>
+                <span class="status-badge"><i class="fas ${a.status === 'DONE' ? 'fa-check' : 'fa-clock'}"></i> ${a.status}</span>
+              </div>
+              <div><i class="fas fa-calendar-day"></i> ${a.appointmentDate}</div>
+            </div>
+            <div style="margin: 0.5rem 0;"><i class="fas fa-clock"></i> ${a.startTime} - ${a.endTime}</div>
+            <div>
+              ${actionButtons(a)}
+            </div>
+          </div>
+        `).join("") : '<div style="text-align:center; padding: 2rem;"><i class="fas fa-calendar-check fa-2x" style="color:#cbd5e0;"></i><p>No appointments scheduled.</p></div>';
+      });
+  }
+
+  function actionButtons(a) {
+    if (a.status === "PENDING") {
+      return `<button style="background: #4299e1; color:white;" onclick="showStatusModal(${a.id}, 'CONFIRMED', 'Confirm this appointment?')"><i class="fas fa-check"></i> Confirm</button>
+              <button style="background: #f56565; color:white;" onclick="showStatusModal(${a.id}, 'CANCELLED', 'Cancel this appointment?')"><i class="fas fa-times"></i> Cancel</button>`;
+    }
+    if (a.status === "CONFIRMED") {
+      return `<button style="background: #ed8936; color:white;" onclick="showStatusModal(${a.id}, 'IN_PROGRESS', 'Start working on this appointment?')"><i class="fas fa-play"></i> Start Service</button>
+              <button style="background: #f56565; color:white;" onclick="showStatusModal(${a.id}, 'CANCELLED', 'Cancel this appointment?')"><i class="fas fa-times"></i> Cancel</button>`;
+    }
+    if (a.status === "IN_PROGRESS") {
+      return `<button style="background: #48bb78; color:white;" onclick="showStatusModal(${a.id}, 'DONE', 'Mark this appointment as completed?')"><i class="fas fa-check-double"></i> Mark Done</button>`;
+    }
+    return "";
+  }
+
+  document.getElementById("confirmStatusBtn").onclick = updateStatus;
+</script>
+</body>
+</html>
